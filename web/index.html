@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PathoLens — tumour tissue detection</title>
+<meta name="description" content="Explainable tumour tissue detection in lymph node patches. Runs entirely in your browser.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root { --ink:#1b2326; --muted:#5f6b70; --soft:#8a9499; --line:#e3e6e6; --bg:#f6f7f7;
+          --teal:#0F6E56; --teal-dark:#085041; --red:#A32D2D; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font-family:'IBM Plex Sans', system-ui, sans-serif;
+         -webkit-font-smoothing:antialiased; }
+  .wrap { max-width:1040px; margin:0 auto; padding:0 20px; }
+  a { color:inherit; }
+  .mono { font-family:'IBM Plex Mono', ui-monospace, monospace; }
+
+  .top { display:flex; justify-content:space-between; align-items:center; padding:14px 0; border-bottom:1px solid var(--line); }
+  .brand { display:flex; align-items:center; gap:9px; font-weight:600; font-size:16px; }
+  .logo { width:24px; height:24px; border-radius:5px; background:var(--teal); display:flex; align-items:center; justify-content:center; }
+  .nav { display:flex; gap:20px; font-size:14px; }
+  .nav a { color:var(--muted); text-decoration:none; }
+  .nav a:first-child { color:var(--ink); }
+
+  .intro { padding:26px 0 18px; }
+  .intro h1 { margin:0 0 6px; font-size:26px; font-weight:600; letter-spacing:-0.015em; }
+  .intro p { margin:0; font-size:15px; color:var(--muted); line-height:1.6; max-width:640px; }
+  .privacy { display:flex; align-items:center; gap:7px; margin-top:10px; font-size:13px; color:var(--teal); }
+
+  .grid { display:grid; grid-template-columns:minmax(0,4fr) minmax(0,7fr); gap:16px; align-items:start; }
+  .panel, .card { background:#fff; border:1px solid var(--line); border-radius:8px; overflow:hidden; }
+  .head { display:flex; justify-content:space-between; padding:10px 14px; border-bottom:1px solid var(--line);
+          font-size:13px; font-weight:600; color:var(--muted); }
+  .head .mono { font-weight:400; font-size:12.5px; color:var(--soft); }
+  .panel-body { padding:12px; }
+
+  .drop { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; height:230px;
+          border:1px dashed #c9cfd1; border-radius:6px; cursor:pointer; color:var(--muted); font-size:14px;
+          text-align:center; transition:background .15s, border-color .15s; }
+  .drop:hover, .drop.over { background:#f3f8f6; border-color:var(--teal); }
+  .drop small { color:var(--soft); font-size:12px; }
+  .drop canvas { width:160px; height:160px; border-radius:4px; image-rendering:auto; }
+  .file-name { margin-top:8px; font-size:12px; color:var(--muted); word-break:break-all; min-height:16px; }
+  .btn { width:100%; margin-top:10px; padding:11px; border:none; border-radius:6px; background:var(--teal); color:#fff;
+         font:600 15px 'IBM Plex Sans', sans-serif; cursor:pointer; }
+  .btn:hover { background:var(--teal-dark); }
+  .status { margin-top:10px; font-size:12.5px; color:var(--soft); display:flex; align-items:center; gap:6px; }
+  .status.ok { color:var(--teal); }
+  .status.err { color:var(--red); }
+  .dot { width:7px; height:7px; border-radius:50%; background:currentColor; flex-shrink:0; }
+
+  .empty { padding:56px 18px; color:var(--muted); font-size:14px; line-height:1.6; text-align:center; }
+  .report { display:grid; grid-template-columns:minmax(0,1fr) 192px; gap:16px; padding:14px; }
+  .fields { width:100%; border-collapse:collapse; font-size:14px; }
+  .fields td { padding:7px 0; border-top:1px solid var(--line); vertical-align:top; }
+  .fields tr:first-child td { border-top:none; }
+  .fields td:first-child { color:var(--muted); width:40%; }
+  .break { word-break:break-all; font-size:12.5px; }
+  .pos { color:var(--red); font-weight:600; }
+  .neg { color:var(--teal); font-weight:600; }
+  .prob { font-weight:600; font-size:16px; }
+  .meter { position:relative; height:5px; background:#eef0f0; border-radius:3px; margin-top:6px; }
+  .meter-fill { height:100%; background:var(--teal); border-radius:3px; }
+  .meter-mark { position:absolute; left:50%; top:-3px; bottom:-3px; width:1px; background:var(--muted); }
+  .small { font-size:12px; color:var(--soft); margin-top:4px; }
+  .figure canvas { width:192px; height:192px; border-radius:4px; display:block; }
+  .caption { font-size:12px; color:var(--muted); margin-top:6px; }
+  .attn { display:flex; gap:14px; align-items:center; margin:0 14px 14px; padding-top:12px; border-top:1px solid var(--line); }
+  .attn canvas { width:120px; height:120px; border-radius:4px; flex-shrink:0; }
+  .attn p { margin:0; font-size:13.5px; color:var(--muted); line-height:1.6; }
+  .attn b { color:var(--ink); }
+
+  .disclaimer { font-size:12.5px; color:var(--soft); padding:12px 0 0; }
+  .section { padding-top:30px; }
+  .section h2 { font-size:15px; font-weight:600; margin:0 0 12px; }
+  .steps { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); background:#fff; border:1px solid var(--line); border-radius:8px; }
+  .step { padding:16px; border-right:1px solid var(--line); }
+  .step:last-child { border-right:none; }
+  .step .n { font-family:'IBM Plex Mono', monospace; font-size:12px; color:var(--teal); }
+  .step h3 { margin:4px 0; font-size:15px; font-weight:600; }
+  .step p { margin:0; font-size:13.5px; color:var(--muted); line-height:1.55; }
+  .table { width:100%; border-collapse:separate; border-spacing:0; font-size:14px; background:#fff;
+           border:1px solid var(--line); border-radius:8px; overflow:hidden; }
+  .table td { padding:10px 14px; border-top:1px solid var(--line); vertical-align:top; line-height:1.55; }
+  .table tr:first-child td { border-top:none; }
+  .table td:first-child { color:var(--muted); width:30%; }
+  .foot { display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px; margin-top:30px; padding:14px 0 36px;
+          border-top:1px solid var(--line); font-size:13px; color:var(--muted); }
+  .foot a { color:var(--teal); text-decoration:none; }
+
+  @media (max-width: 760px) {
+    .grid, .report { grid-template-columns:1fr; }
+    .steps { grid-template-columns:1fr; }
+    .step { border-right:none; border-bottom:1px solid var(--line); }
+    .step:last-child { border-bottom:none; }
+    .nav { display:none; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="top">
+    <div class="brand">
+      <div class="logo">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#E1F5EE" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 21h14"/><path d="M6 18h2"/><path d="M7 18v3"/><path d="M9 11l3 3l6 -6l-3 -3z"/><path d="M10.5 12.5l-1.5 1.5"/><path d="M17 3l3 3"/><path d="M12 21a6 6 0 0 0 3.715 -10.712"/></svg>
+      </div>
+      PathoLens
+    </div>
+    <nav class="nav"><a href="#analyse">Analyse</a><a href="#how">How it works</a><a href="#model">Model</a></nav>
+  </header>
+
+  <section class="intro" id="analyse">
+    <h1>Tumour tissue detection</h1>
+    <p>Upload a lymph node tissue patch. The model estimates whether it contains metastatic tissue
+       and highlights the regions behind its decision.</p>
+    <div class="privacy">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 13a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2v6a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2z"/><path d="M8 11v-4a4 4 0 1 1 8 0v4"/></svg>
+      Runs entirely in your browser. The image never leaves your device.
+    </div>
+  </section>
+
+  <div class="grid">
+    <section class="panel">
+      <div class="head"><span>Specimen</span></div>
+      <div class="panel-body">
+        <label class="drop" id="drop">
+          <input type="file" id="file" accept="image/*,.tif,.tiff" hidden>
+          <div id="dropEmpty">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2 -2v-2"/><path d="M7 9l5 -5l5 5"/><path d="M12 4v12"/></svg>
+            <div>Upload image</div>
+            <small>H&amp;E stained · 96 × 96 px · PNG, JPG or TIFF</small>
+          </div>
+          <canvas id="preview" width="96" height="96" hidden></canvas>
+        </label>
+        <div class="file-name mono" id="fileName"></div>
+        <button class="btn" id="run" type="button">Run analysis</button>
+        <div class="status" id="status"><span class="dot"></span><span id="statusText">Loading model (16 MB)…</span></div>
+      </div>
+    </section>
+
+    <section class="card" id="report">
+      <div class="head"><span>Analysis report</span><span class="mono" id="stamp"></span></div>
+      <div class="empty" id="emptyState">No specimen analysed yet. Upload a tissue patch and select <b>Run analysis</b>.</div>
+      <div id="result" hidden>
+        <div class="report">
+          <table class="fields">
+            <tr><td>Specimen</td><td class="mono break" id="rName"></td></tr>
+            <tr><td>Region assessed</td><td>Centre 32 × 32 px</td></tr>
+            <tr><td>Finding</td><td id="rFinding"></td></tr>
+            <tr><td>Probability</td><td>
+              <div class="prob" id="rProb"></div>
+              <div class="meter"><div class="meter-fill" id="rMeter"></div><div class="meter-mark"></div></div>
+              <div class="small">Threshold 50%</div>
+            </td></tr>
+            <tr><td>Model</td><td>EfficientNet-B0</td></tr>
+          </table>
+          <div class="figure">
+            <canvas id="rSpecimen" width="192" height="192"></canvas>
+            <div class="caption">Specimen · centre region outlined</div>
+          </div>
+        </div>
+        <div class="attn">
+          <canvas id="rHeat" width="120" height="120"></canvas>
+          <p><b>Attention map.</b> Red and yellow areas contributed most to the finding; blue areas contributed
+             little. It shows where the model looked, not proof that it is right.</p>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <div class="disclaimer">For education and research only. Not validated for clinical use.</div>
+
+  <section class="section" id="how">
+    <h2>How it works</h2>
+    <div class="steps">
+      <div class="step"><div class="n">Step 1</div><h3>Specimen</h3>
+        <p>A 96 × 96 px crop from an H&amp;E-stained lymph node slide. Only the centre 32 × 32 px decides the label.</p></div>
+      <div class="step"><div class="n">Step 2</div><h3>Classification</h3>
+        <p>An EfficientNet-B0, pre-trained on everyday images and fine-tuned on 220,025 labelled patches,
+           estimates the probability of metastatic tissue — right here in your browser.</p></div>
+      <div class="step"><div class="n">Step 3</div><h3>Attention map</h3>
+        <p>The last feature maps are weighted by the classifier, which for this architecture is equivalent
+           to Grad-CAM, and highlight the regions that pushed the model towards a positive finding.</p></div>
+    </div>
+  </section>
+
+  <section class="section" id="model">
+    <h2>Model</h2>
+    <table class="table">
+      <tr><td>Architecture</td><td>EfficientNet-B0, pre-trained on ImageNet, fine-tuned with PyTorch</td></tr>
+      <tr><td>Training data</td><td>PatchCamelyon (PCam), 220,025 labelled patches, 80/20 train/validation split</td></tr>
+      <tr><td>Validation AUC</td><td id="auc">—</td></tr>
+      <tr><td>Runtime</td><td>ONNX Runtime Web (WebAssembly), no server involved</td></tr>
+      <tr><td>Limitations</td><td>Trained on one public dataset from two hospitals; other scanners or stains may give
+        unreliable results. The validation split is random, so patches from the same slide can appear in both sets and
+        the score is likely optimistic. The attention map has a coarse 3 × 3 resolution at this input size. Images of
+        other sizes are resized to 96 × 96 px.</td></tr>
+    </table>
+  </section>
+
+  <footer class="foot">
+    <span>Built by <a href="https://www.frenkli.dev" target="_blank" rel="noopener">Frenkli Zeqollari</a></span>
+    <a href="https://github.com/FrenkliZeqollari/patholens" target="_blank" rel="noopener">Source code on GitHub</a>
+  </footer>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/ort.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/utif@3.1.0/UTIF.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+let session = null;
+let meta = { img_size: 96, mean: [0.485, 0.456, 0.406], std: [0.229, 0.224, 0.225], val_auc: null };
+let current = null; // { name, pixels: ImageData }
+
+function setStatus(text, kind = "") {
+  $("status").className = "status " + kind;
+  $("statusText").textContent = text;
+}
+
+// ---------- Load model ----------
+async function init() {
+  try {
+    const res = await fetch("meta.json");
+    if (res.ok) meta = await res.json();
+    if (meta.val_auc != null) $("auc").textContent = Number(meta.val_auc).toFixed(4);
+
+    ort.env.wasm.wasmPaths = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/";
+    ort.env.wasm.numThreads = 1;
+    session = await ort.InferenceSession.create("model.onnx", { executionProviders: ["wasm"] });
+    setStatus("Model ready · runs in your browser", "ok");
+  } catch (err) {
+    console.error(err);
+    setStatus("Could not load the model. Reload the page to try again.", "err");
+  }
+}
+
+// ---------- Read an image (incl. TIFF) and scale it to the model size ----------
+async function loadFile(file) {
+  const size = meta.img_size;
+  let source;
+  try {
+    if (/\.tiff?$/i.test(file.name) || file.type === "image/tiff") {
+      const buf = await file.arrayBuffer();
+      const ifds = UTIF.decode(buf);
+      UTIF.decodeImage(buf, ifds[0]);
+      const rgba = UTIF.toRGBA8(ifds[0]);
+      const c = document.createElement("canvas");
+      c.width = ifds[0].width;
+      c.height = ifds[0].height;
+      c.getContext("2d").putImageData(
+        new ImageData(new Uint8ClampedArray(rgba.buffer, rgba.byteOffset, rgba.length), c.width, c.height), 0, 0);
+      source = c;
+    } else {
+      source = await createImageBitmap(file);
+    }
+  } catch (err) {
+    console.error(err);
+    setStatus("This file could not be read. Try a PNG, JPG or TIFF image.", "err");
+    return;
+  }
+  const preview = $("preview");
+  preview.width = preview.height = size;
+  const ctx = preview.getContext("2d");
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(source, 0, 0, size, size);
+  current = { name: file.name, pixels: ctx.getImageData(0, 0, size, size) };
+  $("dropEmpty").hidden = true;
+  preview.hidden = false;
+  $("fileName").textContent = file.name;
+  if (session) setStatus("Model ready · runs in your browser", "ok");
+}
+
+// ---------- Preprocess exactly like in training ----------
+function toTensor(img) {
+  const { data, width, height } = img;
+  const n = width * height;
+  const out = new Float32Array(3 * n);
+  for (let i = 0; i < n; i++) {
+    for (let c = 0; c < 3; c++) {
+      out[c * n + i] = (data[i * 4 + c] / 255 - meta.mean[c]) / meta.std[c];
+    }
+  }
+  return new ort.Tensor("float32", out, [1, 3, height, width]);
+}
+
+// ---------- Heatmap: min-max normalise, bilinear upsample, jet colours, 50/50 blend ----------
+const clamp01 = (v) => Math.min(1, Math.max(0, v));
+const jet = (v) => [clamp01(1.5 - Math.abs(4 * v - 3)), clamp01(1.5 - Math.abs(4 * v - 2)), clamp01(1.5 - Math.abs(4 * v - 1))];
+
+function heatmapCanvas(img, cam, gh, gw) {
+  const size = img.width;
+  let lo = Infinity, hi = -Infinity;
+  for (const v of cam) { lo = Math.min(lo, v); hi = Math.max(hi, v); }
+  const norm = cam.map((v) => (v - lo) / (hi - lo + 1e-7));
+  const sample = (gy, gx) => norm[gy * gw + gx];
+
+  const blended = new Float32Array(size * size * 3);
+  let peak = 0;
+  for (let y = 0; y < size; y++) {
+    const fy = Math.min(Math.max((y + 0.5) * gh / size - 0.5, 0), gh - 1);
+    const y0 = Math.floor(fy), y1 = Math.min(y0 + 1, gh - 1), wy = fy - y0;
+    for (let x = 0; x < size; x++) {
+      const fx = Math.min(Math.max((x + 0.5) * gw / size - 0.5, 0), gw - 1);
+      const x0 = Math.floor(fx), x1 = Math.min(x0 + 1, gw - 1), wx = fx - x0;
+      const v = (1 - wy) * ((1 - wx) * sample(y0, x0) + wx * sample(y0, x1))
+              + wy * ((1 - wx) * sample(y1, x0) + wx * sample(y1, x1));
+      const col = jet(v);
+      for (let c = 0; c < 3; c++) {
+        const val = 0.5 * col[c] + 0.5 * img.data[(y * size + x) * 4 + c] / 255;
+        blended[(y * size + x) * 3 + c] = val;
+        peak = Math.max(peak, val);
+      }
+    }
+  }
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = size;
+  const ctx = canvas.getContext("2d");
+  const out = ctx.createImageData(size, size);
+  for (let i = 0; i < size * size; i++) {
+    for (let c = 0; c < 3; c++) out.data[i * 4 + c] = Math.round(255 * blended[i * 3 + c] / peak);
+    out.data[i * 4 + 3] = 255;
+  }
+  ctx.putImageData(out, 0, 0);
+  return canvas;
+}
+
+function drawScaled(target, source, outlineCentre) {
+  const ctx = target.getContext("2d");
+  const s = target.width;
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(source, 0, 0, s, s);
+  if (outlineCentre) {
+    ctx.setLineDash([6, 4]);
+    ctx.strokeStyle = "#1e1e1e";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(s / 3, s / 3, s / 3, s / 3);
+  }
+}
+
+// ---------- Run ----------
+async function analyse() {
+  if (!current) { setStatus("Upload a tissue patch first.", "err"); return; }
+  if (!session) { setStatus("The model is still loading. Try again in a moment.", "err"); return; }
+  $("run").textContent = "Analysing…";
+  try {
+    const out = await session.run({ input: toTensor(current.pixels) });
+    const prob = 1 / (1 + Math.exp(-out.logit.data[0]));
+    const [, gh, gw] = out.cam.dims;
+    const heat = heatmapCanvas(current.pixels, Array.from(out.cam.data), gh, gw);
+    render(prob, heat);
+  } catch (err) {
+    console.error(err);
+    setStatus("Analysis failed. Reload the page and try again.", "err");
+  } finally {
+    $("run").textContent = "Run analysis";
+  }
+}
+
+function render(prob, heat) {
+  const positive = prob >= 0.5;
+  const pct = (prob * 100).toFixed(1);
+  const stamp = new Intl.DateTimeFormat("de-DE", { day: "2-digit", month: "2-digit", year: "numeric",
+                                                    hour: "2-digit", minute: "2-digit" }).format(new Date());
+  $("stamp").textContent = stamp.replace(", ", " · ");
+  $("rName").textContent = current.name;
+  $("rFinding").textContent = positive ? "Metastatic tissue likely" : "No metastatic tissue detected";
+  $("rFinding").className = positive ? "pos" : "neg";
+  $("rProb").textContent = pct + "%";
+  $("rMeter").style.width = pct + "%";
+  drawScaled($("rSpecimen"), $("preview"), true);
+  drawScaled($("rHeat"), heat, false);
+  $("emptyState").hidden = true;
+  $("result").hidden = false;
+}
+
+// ---------- Wire up ----------
+$("file").addEventListener("change", (e) => e.target.files[0] && loadFile(e.target.files[0]));
+const drop = $("drop");
+["dragenter", "dragover"].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.add("over"); }));
+["dragleave", "drop"].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.remove("over"); }));
+drop.addEventListener("drop", (e) => e.dataTransfer.files[0] && loadFile(e.dataTransfer.files[0]));
+$("run").addEventListener("click", analyse);
+init();
+</script>
+</body>
+</html>
